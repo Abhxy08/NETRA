@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+data/processed/
+data/cases/
+.git/
+.gitignore
+node_modules/
+*.png

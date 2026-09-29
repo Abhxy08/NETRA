@@ -1,0 +1,37 @@
+{
+  "_disclaimer": "SYNTHETIC DATA - FICTIONAL. Generated for the Smart India Hackathon prototype. All names, phone numbers, account numbers, vehicle registrations and incidents are invented. Any resemblance to real persons or events is coincidental. NOT derived from any real police record.",
+  "documents": [
+    {
+      "fir_id": "FIR-2025-0431",
+      "date": "2025-01-14",
+      "police_station": "Sitabuldi Police Station",
+      "district": "Nagpur",
+      "sections": "NDPS Act 8(c), 21(b)",
+      "text": "SYNTHETIC RECORD. On the night of 12 January 2025 a patrol team intercepted a silver hatchback bearing registration MH31CD7890 near the Kamptee Road junction in Nagpur. The driver identified himself as Anil Kamble, resident of Bhandara. A search of the vehicle recovered contraband concealed in the spare wheel cavity. During questioning Anil Kamble stated that the consignment had been handed to him by one Farhan Sheikh at a godown in Nagpur, and that payment for previous trips was arranged by a man he knew only as Imran Qureshi. Anil Kamble further stated that Imran Qureshi takes instructions from a broker named Rakesh Sharma who operates out of Pune and visits Nagpur once a month. The mobile number 9765410298 recovered from the accused was saved under the name Farhan. A second number 9987022314 was found in the call log and is believed to belong to Imran Qureshi. Rakesh Sharma is reportedly reachable on 9822041567. Investigation is continuing."
+    },
+    {
+      "fir_id": "FIR-2025-0512",
+      "date": "2025-01-22",
+      "police_station": "Marine Drive Police Station",
+      "district": "Mumbai",
+      "sections": "IPC 420, 120B, PMLA",
+      "text": "SYNTHETIC RECORD. A complaint was received regarding suspicious remittances routed through a trading firm registered in Mumbai. Enquiry revealed that the firm is controlled by Meena Kulkarni, who maintains account number 40400556677889 in the name of Kulkarni Trading Company. Funds were received into this account from account 30300112233445 held by Vikram Deshmukh, a builder residing in Thane. Statements show onward transfer to account 70700998877665 belonging to Priya Nair, who is suspected of operating a hawala channel in Kalyan. Meena Kulkarni admitted during preliminary enquiry that the instructions for these transfers were relayed by Rakesh Sharma over telephone. The number used by Meena Kulkarni is 9371255840 and Vikram Deshmukh uses 9004578123. Priya Nair was contacted on 9632044811. A vehicle bearing registration MH02EF1234 registered to Vikram Deshmukh was seen at the premises on several occasions."
+    },
+    {
+      "fir_id": "FIR-2025-0588",
+      "date": "2025-02-03",
+      "police_station": "Kothrud Police Station",
+      "district": "Pune",
+      "sections": "IPC 411, 414",
+      "text": "SYNTHETIC RECORD. Acting on information a check post was set up on the Pune Bengaluru highway. A sedan bearing registration MH12AB3456 was stopped and the occupant gave his name as Sanjay Patil, employed as a courier. Sanjay Patil disclosed that the vehicle belongs to Rakesh Sharma of Pune and that he had been asked to collect a parcel from Nagpur and deliver it in Mumbai. Sanjay Patil uses mobile number 8879033421. He named one Devendra Rao as the person who receives the parcels in Mumbai. Devendra Rao is stated to use 8291066473. Cash amounting to a substantial sum was recovered and Sanjay Patil stated the money was to be deposited into account 50100234567891 which he identified as belonging to Rakesh Sharma. Rakesh Sharma was not present at the spot and notice has been issued."
+    },
+    {
+      "fir_id": "FIR-2025-0644",
+      "date": "2025-02-19",
+      "police_station": "Wagle Estate Police Station",
+      "district": "Thane",
+      "sections": "IPC 384, 506",
+      "text": "SYNTHETIC RECORD. The complainant, a shopkeeper in Thane, alleged that two men visited his establishment and demanded protection money. The complainant identified one of them as Farhan Sheikh from a photograph. The complainant further stated that a second person, Devendra Rao, made repeated calls from 8291066473 threatening consequences. During enquiry it emerged that Farhan Sheikh had travelled from Nagpur to Thane and that his stay was arranged by Vikram Deshmukh. The complainant was directed to deposit money into account 10100223344556 which is held in the name of Farhan Sheikh. A motorcycle bearing registration MH04GH5678 was used by the accused persons. Farhan Sheikh is known to use 9765410298. Enquiry with the bank shows that funds from account 10100223344556 were subsequently moved to account 50100234567891."
+    }
+  ]
+}

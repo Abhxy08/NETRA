@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>NETRA — Criminal Network Analysis</title>
+<!-- Libraries are vendored into frontend/vendor/ so the demo works with no
+     internet. If a local file is missing we fall back to the CDN. -->
+<script src="vendor/react.production.min.js"></script>
+<script>window.React||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"><\/script>');</script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script>window.ReactDOM||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"><\/script>');</script>
+<script src="vendor/babel.min.js"></script>
+<script>window.Babel||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.2/babel.min.js"><\/script>');</script>
+<script src="vendor/cytoscape.min.js"></script>
+<script>window.cytoscape||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"><\/script>');</script>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171b24; --panel2:#1e232e; --line:#2a3040;
+    --text:#e6e9ef; --dim:#98a2b3; --accent:#f2994a; --hot:#eb5757;
+    --ok:#27ae60; --blue:#2f80ed; --purple:#9b51e0; --teal:#2d9cdb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--text);height:100vh;overflow:hidden}
+  #root{height:100vh}
+  .shell{display:flex;flex-direction:column;height:100vh}
+  .topbar{display:flex;align-items:center;gap:16px;padding:10px 18px;
+          background:var(--panel2);border-bottom:1px solid var(--line);flex:none}
+  .topbar h1{font-size:15px;margin:0}
+  .topbar .tag2{font-size:11px;color:var(--dim)}
+  .modes{margin-left:auto;display:flex;background:var(--bg);border:1px solid var(--line);
+         border-radius:7px;overflow:hidden}
+  .modes button{background:transparent;border:0;color:var(--dim);font-size:12px;
+                padding:6px 14px;cursor:pointer;font-family:inherit}
+  .modes button.on{background:var(--accent);color:#101318;font-weight:600}
+  .app{display:grid;grid-template-columns:300px 1fr 420px;flex:1;min-height:0}
+  .col{overflow-y:auto;background:var(--panel);border-right:1px solid var(--line)}
+  .col.right{border-right:0;border-left:1px solid var(--line)}
+  header{padding:14px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  h1{font-size:15px;margin:0 0 3px}
+  .sub{font-size:11px;color:var(--dim)}
+  h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);
+     margin:16px 16px 8px}
+  .rank{display:flex;align-items:center;gap:9px;padding:8px 16px;cursor:pointer;
+        border-left:3px solid transparent}
+  .rank:hover{background:var(--panel2)}
+  .rank.sel{background:var(--panel2);border-left-color:var(--accent)}
+  .rank .n{width:19px;height:19px;border-radius:50%;background:var(--line);color:var(--dim);
+           font-size:10px;display:grid;place-items:center;flex:none;font-weight:600}
+  .rank.top .n{background:var(--hot);color:#fff}
+  .rank .nm{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rank .sc{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .bar{height:3px;background:var(--line);border-radius:2px;margin:3px 16px 0}
+  .bar>i{display:block;height:100%;background:var(--accent);border-radius:2px}
+  #cy,#cy2{width:100%;height:100%;background:#0b0e13}
+  .center{position:relative;display:flex;flex-direction:column;min-width:0}
+  .toolbar{padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel2);
+           display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12px}
+  .toolbar label{display:flex;gap:5px;align-items:center;color:var(--dim);cursor:pointer}
+  .legend{position:absolute;bottom:12px;left:12px;background:rgba(23,27,36,.94);
+          border:1px solid var(--line);border-radius:6px;padding:9px 11px;font-size:11px}
+  .legend div{display:flex;align-items:center;gap:6px;margin:2px 0;color:var(--dim)}
+  .legend b{color:var(--text);font-weight:600;display:block;margin-bottom:5px;font-size:11px}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .empty{padding:40px 22px;text-align:center;color:var(--dim);font-size:13px;line-height:1.7}
+  .pname{font-size:19px;font-weight:600;margin:0 0 3px}
+  .pmeta{font-size:11.5px;color:var(--dim);margin-bottom:13px}
+  .narr{background:var(--panel2);border-left:3px solid var(--accent);padding:11px 13px;
+        border-radius:0 5px 5px 0;font-size:13px;line-height:1.65;margin:0 0 14px}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:14px}
+  .stat{background:var(--panel2);border-radius:5px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+  .ev{border:1px solid var(--line);border-radius:5px;padding:9px 10px;margin-bottom:7px;
+      background:var(--panel2)}
+  .ev .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;
+           margin-bottom:4px}
+  .tag{font-size:9.5px;padding:2px 6px;border-radius:3px;text-transform:uppercase;
+       letter-spacing:.05em;font-weight:600;flex:none}
+  .tag.call{background:#14304d;color:#6bb0ff}
+  .tag.transaction{background:#123324;color:#5fd39a}
+  .tag.fir_mention{background:#3a2a12;color:#f2c94c}
+  .tag.identity_phone,.tag.identity_account,.tag.identity_vehicle{background:#2b1f3d;color:#c08bf0}
+  .src{font-size:10px;color:var(--dim);font-family:ui-monospace,Menlo,monospace;flex:none}
+  .ev .d{font-size:12px;line-height:1.5}
+  .ev .q{font-size:11.5px;color:var(--dim);font-style:italic;margin-top:5px;
+         padding-left:8px;border-left:2px solid var(--line)}
+  .ev .cp{font-size:11px;color:var(--dim);margin-top:3px}
+  .filters{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+  .chip{font-size:11px;padding:3px 9px;border-radius:11px;border:1px solid var(--line);
+        background:transparent;color:var(--dim);cursor:pointer;font-family:inherit}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#101318;font-weight:600}
+  .err{color:var(--hot);padding:16px;font-size:12px}
+
+  /* ---- plain-language (simple) view ---- */
+  .pcard{display:flex;gap:11px;align-items:center;padding:11px 16px;cursor:pointer;
+         border-left:3px solid transparent;border-bottom:1px solid var(--line)}
+  .pcard:hover{background:var(--panel2)}
+  .pcard.sel{background:var(--panel2);border-left-color:var(--accent)}
+  .pcard .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;
+             place-items:center;font-size:12px;font-weight:700;color:#101318}
+  .pcard .nm2{font-size:14px;font-weight:600;line-height:1.25}
+  .pcard .hl{font-size:11px;color:var(--dim);margin-top:2px;line-height:1.4}
+  .badge{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.05em;
+         text-transform:uppercase;padding:2px 7px;border-radius:10px;vertical-align:middle}
+  .badge.key{background:#4a1618;color:#ff9d9d}
+  .badge.high{background:#4a3212;color:#ffc98a}
+  .badge.medium{background:#123344;color:#8ed0f0}
+  .badge.low{background:#252b36;color:#98a2b3}
+  .lead{padding:13px 16px;font-size:12.5px;color:var(--dim);line-height:1.6;
+        border-bottom:1px solid var(--line);background:var(--panel2)}
+  .lead b{color:var(--text)}
+  .conn{border:1px solid var(--line);border-radius:6px;padding:10px 11px;margin-bottom:8px;
+        background:var(--panel2);cursor:pointer}
+  .conn:hover{border-color:var(--accent)}
+  .conn .cn{font-size:13px;font-weight:600;display:flex;justify-content:space-between;
+            gap:8px;align-items:center}
+  .conn .cs{font-size:11.5px;color:var(--dim);margin-top:3px;line-height:1.45}
+  .strength{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+            padding:2px 7px;border-radius:10px;flex:none}
+  .s4{background:#4a1618;color:#ff9d9d}
+  .s3{background:#4a3212;color:#ffc98a}
+  .s2{background:#123344;color:#8ed0f0}
+  .s1{background:#252b36;color:#98a2b3}
+  .more{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+        font-size:12px;padding:9px;border-radius:6px;cursor:pointer;margin:6px 0 12px;
+        font-family:inherit}
+  .more:hover{border-color:var(--accent)}
+  .addbtn{background:var(--panel);border:1px solid var(--line);color:var(--text);
+          font-size:12px;padding:6px 13px;border-radius:7px;cursor:pointer;
+          font-family:inherit}
+  .addbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .modal{position:fixed;inset:0;background:rgba(6,8,12,.72);display:grid;
+         place-items:center;z-index:50}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+         width:min(520px,92vw);max-height:88vh;overflow-y:auto;
+         box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  .sheet h3{margin:0;font-size:15px}
+  .sheet .hd{padding:15px 18px;border-bottom:1px solid var(--line);
+             display:flex;justify-content:space-between;align-items:center}
+  .sheet .bd{padding:18px}
+  .x{background:none;border:0;color:var(--dim);font-size:19px;cursor:pointer;
+     line-height:1;font-family:inherit}
+  .drop{border:2px dashed var(--line);border-radius:9px;padding:26px 18px;
+        text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--panel2)}
+  .drop .big{font-size:14px;font-weight:600;margin-bottom:4px}
+  .drop .sm{font-size:11.5px;color:var(--dim);line-height:1.6}
+  .picked{background:var(--panel2);border:1px solid var(--line);border-radius:7px;
+          padding:10px 12px;font-size:12.5px;display:flex;justify-content:space-between;
+          gap:10px;align-items:center}
+  .kinds{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
+  .go{width:100%;background:var(--accent);border:0;color:#101318;font-weight:700;
+      font-size:13px;padding:11px;border-radius:7px;cursor:pointer;margin-top:14px;
+      font-family:inherit}
+  .go:disabled{background:var(--line);color:var(--dim);cursor:not-allowed}
+  .note{font-size:11.5px;color:var(--dim);line-height:1.6;margin-top:12px}
+  .okbox{background:#123324;border:1px solid #1e5c3c;color:#9fe3bd;border-radius:7px;
+         padding:11px 13px;font-size:12.5px;line-height:1.6}
+  .badbox{background:#3a1618;border:1px solid #6d2b2f;color:#ffb3b3;border-radius:7px;
+          padding:11px 13px;font-size:12.5px;line-height:1.6}
+  .flab{display:block;font-size:11.5px;color:var(--dim);margin-bottom:5px}
+  .fin{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);
+       border-radius:7px;padding:9px 11px;font-size:13px;font-family:inherit;resize:vertical}
+  .fin:focus{outline:none;border-color:var(--accent)}
+  .cases{display:flex;align-items:center;gap:7px}
+  .csel{background:var(--bg);border:1px solid var(--line);color:var(--text);
+        border-radius:7px;padding:6px 9px;font-size:12px;font-family:inherit;
+        max-width:250px;cursor:pointer}
+  .csel:focus{outline:none;border-color:var(--accent)}
+  .startbox{max-width:430px;margin:0 auto;text-align:center}
+  .startbox h3{font-size:16px;margin:0 0 8px;color:var(--text)}
+  .hint{position:absolute;top:12px;right:12px;background:rgba(23,27,36,.94);
+        border:1px solid var(--line);border-radius:6px;padding:9px 12px;font-size:11.5px;
+        color:var(--dim);max-width:230px;line-height:1.55}
+  .hint b{color:var(--text)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback} = React;
+const API = window.location.origin.includes("null") ? "http://localhost:8000"
+          : (window.API_BASE || "");
+
+const TYPE_COLOR = {Person:"#eb5757",Phone:"#2f80ed",Account:"#27ae60",
+  Location:"#f2c94c",Vehicle:"#9b51e0",Organization:"#2d9cdb"};
+const EDGE_COLOR = {CALLED:"#2f80ed",TRANSFERRED_TO:"#27ae60",MENTIONED_WITH:"#f2994a",
+  USES_PHONE:"#3d4658",OWNS_ACCOUNT:"#3d4658",SEEN_AT:"#2a3040",
+  USES_VEHICLE:"#3d4658",REGISTERED_TO:"#3d4658"};
+
+// importance tier -> colour. Warm = matters more; this is the only thing a
+// first-time viewer has to learn.
+const TIER_COLOR = {key:"#eb5757",high:"#f2994a",medium:"#2d9cdb",low:"#5a6272"};
+const STRENGTH_CLASS = {"Very strong":"s4",Strong:"s3",Moderate:"s2",Weak:"s1"};
+// the API's record types, said out loud
+const PLAIN_TYPE = {call:"Phone call",transaction:"Money transfer",
+                    fir_mention:"Named in the same police report",
+                    identity_phone:"Phone number linked to this person",
+                    identity_account:"Bank account linked to this person",
+                    identity_vehicle:"Vehicle linked to this person"};
+const initials = n => n.split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+
+/* ==========================================================================
+   SIMPLE VIEW — people only, plain sentences, no jargon on screen.
+   Draws /network, which is the same Person-to-Person projection the centrality
+   is actually computed on, so simplifying the picture does not distort it.
+   ========================================================================== */
+function SimpleView({net,onPerson,onLink,sel,selLink,setSel}){
+  const cyRef=useRef(null), boxRef=useRef(null);
+
+  useEffect(()=>{
+    if(!net||!boxRef.current) return;
+    const els=[
+      ...net.people.map(p=>({data:{id:p.id,label:p.name,tier:p.tier,
+        size:34+46*(p.score||0), rank:p.rank}})),
+      ...net.links.map(l=>({data:{id:l.source+"~"+l.target,source:l.source,
+        target:l.target,w:l.weight,summary:l.summary}}))
+    ];
+    const cy=cytoscape({
+      container:boxRef.current, elements:els, wheelSensitivity:0.25,
+      style:[
+        {selector:"node",style:{
+          "background-color":e=>TIER_COLOR[e.data("tier")]||"#5a6272",
+          "width":"data(size)","height":"data(size)",
+          "label":"data(label)","color":"#e6e9ef","font-size":12,"font-weight":600,
+          "text-valign":"bottom","text-margin-y":4,
+          "text-outline-width":3,"text-outline-color":"#0b0e13",
+          "border-width":2,"border-color":"#0b0e13"}},
+        {selector:"node.dim",style:{"opacity":0.2}},
+        {selector:"node.hi",style:{"border-width":3,"border-color":"#fff"}},
+        {selector:"edge",style:{
+          // thickness = how much evidence supports the relationship
+          "width":e=>1.2+Math.min(e.data("w"),12)*0.42,
+          "line-color":"#4a5568","opacity":0.7,"curve-style":"bezier"}},
+        {selector:"edge.dim",style:{"opacity":0.07}},
+        {selector:"edge.hi",style:{"opacity":1,"line-color":"#fff"}},
+      ],
+      layout:{name:"cose",animate:false,nodeRepulsion:16000,idealEdgeLength:150,
+              padding:70,nodeOverlap:30,gravity:0.25}
+    });
+    cy.on("tap","node",e=>onPerson(e.target.data("id")));
+    // a line is a claim about two people; clicking it should show that claim
+    cy.on("tap","edge",e=>onLink(e.target.data("id")));
+    cy.on("tap",e=>{ if(e.target===cy){ setSel(null); } });
+    // make it obvious the lines are clickable
+    cy.on("mouseover","edge",e=>{ cy.container().style.cursor="pointer";
+      e.target.style({"line-color":"#fff","opacity":1}); });
+    cy.on("mouseout","edge",e=>{ cy.container().style.cursor="default";
+      e.target.removeStyle("line-color opacity"); });
+    cy.on("mouseover","node",()=>{ cy.container().style.cursor="pointer"; });
+    cy.on("mouseout","node",()=>{ cy.container().style.cursor="default"; });
+    cyRef.current=cy;
+    return ()=>cy.destroy();
+  },[net]);
+
+  useEffect(()=>{
+    const cy=cyRef.current; if(!cy) return;
+    cy.elements().removeClass("dim hi");
+    if(selLink){
+      const e=cy.getElementById(selLink); if(!e||!e.length) return;
+      const keep=e.union(e.connectedNodes());
+      cy.elements().difference(keep).addClass("dim");
+      keep.addClass("hi");
+      return;
+    }
+    if(!sel) return;
+    const n=cy.getElementById(sel); if(!n||!n.length) return;
+    const hood=n.closedNeighborhood();
+    cy.elements().difference(hood).addClass("dim");
+    hood.addClass("hi");
+  },[sel,selLink,net]);
+
+  if(!net) return <div className="empty">Loading…</div>;
+  return (
+    <div style={{flex:1,position:"relative"}}>
+      <div id="cy2" ref={boxRef}/>
+      <div className="legend">
+        <b>How to read this</b>
+        <div><span className="dot" style={{background:TIER_COLOR.key}}/>bigger + redder = more important</div>
+        <div><span className="dot" style={{background:TIER_COLOR.medium}}/>smaller + bluer = less important</div>
+        <div><span style={{width:16,height:3,background:"#4a5568",borderRadius:2}}/>
+             thicker line = more evidence</div>
+      </div>
+      <div className="hint">
+        Each circle is a <b>person</b>. A line means they are connected by calls,
+        money or a police report. <b>Click a person</b> to see why they matter,
+        or <b>click a line</b> to see what connects those two.
+      </div>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   ANALYST VIEW — the original technical graph: every entity type, every
+   identifier, raw centrality numbers. Unchanged behaviour, now behind a toggle.
+   ========================================================================== */
+function AnalystView({graph,sel,onPerson,onEdge,setSel}){
+  const [showCtx,setShowCtx]=useState(false);
+  const [tidy,setTidy]=useState(true);      // structured layout by default
+  const [hiddenCount,setHiddenCount]=useState(0);
+  const [edgeCount,setEdgeCount]=useState(0);
+  const cyRef=useRef(null), boxRef=useRef(null);
+
+  useEffect(()=>{
+    if(!graph||!boxRef.current) return;
+    const keep = n => showCtx || ["Person","Phone","Account"].includes(n.type);
+    const visible = graph.nodes.filter(keep);
+    const vids = new Set(visible.map(n=>n.id));
+    const edges = graph.edges.filter(e=>vids.has(e.source)&&vids.has(e.target));
+    // Drop anything left with no edges — two vehicles are degree-0 because no
+    // FIR names a person in their sentence, and float as meaningless dots.
+    const linked = new Set();
+    edges.forEach(e=>{linked.add(e.source);linked.add(e.target);});
+    const nodes = visible.filter(n=>linked.has(n.id));
+    setHiddenCount(graph.nodes.length - nodes.length);
+    // Collapse parallel edges: 45 calls between 10 phones is an unreadable knot.
+    const agg = new Map();
+    edges.forEach(e=>{
+      const k = e.source+"|"+e.type+"|"+e.target;
+      const cur = agg.get(k);
+      if(cur){ cur.count++; }
+      else agg.set(k,{id:k,source:e.source,target:e.target,type:e.type,count:1});
+    });
+    setEdgeCount(agg.size);
+
+    // ---- deterministic layout ------------------------------------------
+    // A force layout has nothing to work with here: phones and accounts carry
+    // one edge each, so they collapse into an unreadable ball. The structure is
+    // already known — every identifier belongs to exactly one person — so lay it
+    // out in columns and put each person's identifiers on that person's own row.
+    // Reads like a table: who is on the left, what they used on the right.
+    const pos = {};
+    const bow = {};
+    if(tidy){
+      const owner = {};
+      edges.forEach(e=>{
+        if(["USES_PHONE","OWNS_ACCOUNT","USES_VEHICLE"].includes(e.type))
+          owner[e.target] = e.source;
+      });
+      const COL = {Location:0, Organization:0, Person:330, Phone:660,
+                   Account:960, Vehicle:1230};
+      const ROW = 86, SUB = 34;
+      const people = nodes.filter(n=>n.type==="Person")
+                          .sort((a,b)=>(b.score||0)-(a.score||0));
+      const pid = new Set(people.map(n=>n.id));
+      people.forEach((p,i)=>{ pos[p.id] = {x:COL.Person, y:i*ROW}; });
+      const H = Math.max((people.length-1)*ROW, 1);
+
+      // each identifier lands beside its owner; several stack around that row
+      const place = (type)=>{
+        const mine = nodes.filter(n=>n.type===type);
+        const byOwner = new Map(), loose = [];
+        mine.forEach(n=>{
+          const o = owner[n.id];
+          if(o && pid.has(o)){
+            if(!byOwner.has(o)) byOwner.set(o, []);
+            byOwner.get(o).push(n);
+          } else loose.push(n);
+        });
+        byOwner.forEach((list,o)=>{
+          const y0 = pos[o].y;
+          list.forEach((n,j)=>{
+            pos[n.id] = {x:COL[type], y:y0 + (j-(list.length-1)/2)*SUB};
+          });
+        });
+        // identifiers nobody owns sit below the block, clearly apart
+        loose.forEach((n,j)=>{
+          pos[n.id] = {x:COL[type], y:H + ROW*1.6 + j*SUB};
+        });
+      };
+      ["Phone","Account","Vehicle"].forEach(place);
+
+      // shared context (places, firms) goes in its own column on the left
+      const hubs = nodes.filter(n=>["Location","Organization"].includes(n.type));
+      hubs.forEach((n,i)=>{
+        pos[n.id] = {x:COL.Location,
+                     y: hubs.length===1 ? H/2 : i*(H/Math.max(hubs.length-1,1))};
+      });
+      nodes.forEach((n,i)=>{ if(!pos[n.id]) pos[n.id]={x:COL.Vehicle,y:H+ROW*3+i*SUB}; });
+
+      // Calls run phone-to-phone and transfers account-to-account, i.e. within a
+      // single column, where a straight line would be drawn straight through the
+      // nodes between them. Bow those out into arcs; leave the rest straight.
+      agg.forEach((e,k)=>{
+        const a = pos[e.source], b = pos[e.target];
+        if(!a || !b) { bow[k] = 0; return; }
+        bow[k] = Math.abs(a.x-b.x) < 40 ? Math.min(45+Math.abs(a.y-b.y)*0.18, 150) : 0;
+      });
+    }
+
+    const els=[
+      ...nodes.map(n=>({data:{...n, size: n.type==="Person" ? 22+52*(n.score||0) : 15},
+                        ...(tidy ? {position:{...pos[n.id]}} : {})})),
+      ...[...agg.values()].map(e=>({data:{...e, bow: bow[e.id]||0}}))
+    ];
+    const cy=cytoscape({
+      container: boxRef.current, elements: els, wheelSensitivity:0.25,
+      style:[
+        {selector:"node",style:{
+          "background-color":e=>TYPE_COLOR[e.data("type")]||"#888",
+          "width":"data(size)","height":"data(size)",
+          "label":e=>["Phone","Account"].includes(e.data("type"))
+                   ? "…"+String(e.data("label")).slice(-4)
+                   : e.data("label"),
+          "color":e=>e.data("type")==="Person"?"#e6e9ef":"#8b93a3",
+          "font-size":e=>e.data("type")==="Person"?12:9,"text-valign":"bottom",
+          "text-margin-y":3,"text-outline-width":2,"text-outline-color":"#0b0e13",
+          "border-width":0}},
+        {selector:'node[type="Person"]',style:{"border-width":2,"border-color":"#0b0e13"}},
+        {selector:"node.dim",style:{"opacity":0.18}},
+        {selector:"node.hi",style:{"border-width":3,"border-color":"#fff"}},
+        {selector:"edge",style:{
+          "width":e=>(e.data("type")==="TRANSFERRED_TO"?2.0:1.2)
+                     +Math.min(e.data("count")-1,6)*0.55,
+          "line-color":e=>EDGE_COLOR[e.data("type")]||"#2a3040",
+          "opacity":0.55,
+          "curve-style": tidy ? "unbundled-bezier" : "bezier",
+          "control-point-distances":"data(bow)","control-point-weights":0.5,
+          "target-arrow-shape":e=>["CALLED","TRANSFERRED_TO"].includes(e.data("type"))?"triangle":"none",
+          "target-arrow-color":e=>EDGE_COLOR[e.data("type")]||"#2a3040",
+          "arrow-scale":0.7}},
+        {selector:"edge.dim",style:{"opacity":0.05}},
+        {selector:"edge.hi",style:{"opacity":1,"width":3,"line-color":"#fff",
+          "target-arrow-color":"#fff"}},
+      ],
+      layout: tidy
+        ? {name:"preset", fit:true, padding:55}
+        : {name:"cose",animate:false,nodeRepulsion:9000,idealEdgeLength:70,
+           padding:40,nodeOverlap:14,gravity:0.3}
+    });
+    cy.on("tap","node",e=>{
+      const d=e.target.data();
+      if(d.type==="Person") onPerson(d.id); else setSel(d.id);
+    });
+    cy.on("tap","edge",e=>{
+      const d=e.target.data();
+      onEdge({source:d.source,target:d.target,type:d.type});
+    });
+    cy.on("tap",e=>{ if(e.target===cy) setSel(null); });
+    cy.on("mouseover","edge",()=>{cy.container().style.cursor="pointer";});
+    cy.on("mouseout","edge",()=>{cy.container().style.cursor="default";});
+    cy.on("mouseover","node",()=>{cy.container().style.cursor="pointer";});
+    cy.on("mouseout","node",()=>{cy.container().style.cursor="default";});
+    cyRef.current=cy;
+    return ()=>cy.destroy();
+  },[graph,showCtx,tidy]);
+
+  useEffect(()=>{
+    const cy=cyRef.current; if(!cy) return;
+    cy.elements().removeClass("dim hi");
+    if(!sel) return;
+    const n=cy.getElementById(sel); if(!n||!n.length) return;
+    const hood=n.closedNeighborhood();
+    cy.elements().difference(hood).addClass("dim");
+    hood.addClass("hi"); n.addClass("hi");
+  },[sel,graph,showCtx,tidy]);
+
+  return (<>
+    <div className="toolbar">
+      <label><input type="checkbox" checked={showCtx}
+        onChange={e=>setShowCtx(e.target.checked)}/> show location / vehicle / firm nodes</label>
+      <label><input type="checkbox" checked={tidy}
+        onChange={e=>setTidy(e.target.checked)}/> tidy layout</label>
+      <span style={{color:"var(--dim)"}}>
+        node size = composite centrality · click a red node for its evidence chain
+        {hiddenCount>0 && " · "+hiddenCount+" node"+(hiddenCount===1?"":"s")+" hidden"}
+        {edgeCount>0 && " · "+edgeCount+" links"}</span>
+      {tidy && <span style={{color:"var(--dim)",flexBasis:"100%",fontSize:11.5}}>
+        columns: {showCtx && "places · "}people by rank · phones · accounts
+        {showCtx && " · vehicles"} — each person's identifiers sit on their own
+        row, unowned ones are grouped at the bottom, and arcs within a column are
+        calls and transfers
+      </span>}
+    </div>
+    <div style={{flex:1,position:"relative"}}>
+      <div id="cy" ref={boxRef}/>
+      <div className="legend">
+        {Object.entries(TYPE_COLOR).map(([k,c])=>{
+          const off = !showCtx && ["Location","Vehicle","Organization"].includes(k);
+          return <div key={k} style={{opacity:off?0.3:1}}>
+            <span className="dot" style={{background:c}}/>{k}</div>;
+        })}
+      </div>
+    </div>
+  </>);
+}
+
+/* ==========================================================================
+   NEW INVESTIGATION — start an empty case and fill it with your own files.
+   ========================================================================== */
+function NewCase({onClose,onCreated}){
+  const [name,setName]=useState("");
+  const [desc,setDesc]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(null);
+
+  const create=()=>{
+    if(!name.trim()) return;
+    setBusy(true); setError(null);
+    fetch(API+"/cases",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name:name.trim(),description:desc.trim()})})
+      .then(r=>r.json().then(j=>r.ok?j:Promise.reject(new Error(j.detail||("HTTP "+r.status)))))
+      .then(c=>onCreated(c))
+      .catch(e=>setError(e.message))
+      .finally(()=>setBusy(false));
+  };
+
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={e=>e.stopPropagation()}>
+        <div className="hd">
+          <h3>New investigation</h3>
+          <button className="x" onClick={onClose}>×</button>
+        </div>
+        <div className="bd">
+          <label className="flab">What is this investigation called?</label>
+          <input className="fin" autoFocus value={name} placeholder="e.g. Operation Blue Lotus"
+                 onChange={e=>setName(e.target.value)}
+                 onKeyDown={e=>{if(e.key==="Enter") create();}}/>
+          <label className="flab" style={{marginTop:14}}>A note about it (optional)</label>
+          <textarea className="fin" rows="3" value={desc}
+                    placeholder="What are you looking into?"
+                    onChange={e=>setDesc(e.target.value)}/>
+          {error && <div className="badbox" style={{marginTop:12}}>{error}</div>}
+          <button className="go" disabled={!name.trim()||busy} onClick={create}>
+            {busy ? "Creating…" : "Create and add files"}</button>
+          <div className="note">
+            The new investigation starts empty — none of the demo data comes with
+            it. Add your own police reports, call records and bank transfers, and
+            the network is built from those alone.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   ADD DATA — the UI for POST /upload. Drop in a new police report, call-record
+   export or bank statement; the whole pipeline re-runs and the ranking updates.
+   ========================================================================== */
+const KINDS=[["","Work it out for me"],["FIR","Police report (.pdf / .txt / .json)"],
+             ["CDR","Call records (.csv)"],["TRANSACTIONS","Bank transfers (.csv)"]];
+
+function AddData({caseId,caseName,onClose,onDone}){
+  const [file,setFile]=useState(null);
+  const [kind,setKind]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [result,setResult]=useState(null);
+  const [error,setError]=useState(null);
+  const [over,setOver]=useState(false);
+  const inputRef=useRef(null);
+
+  const send=()=>{
+    if(!file) return;
+    setBusy(true); setError(null); setResult(null);
+    const fd=new FormData();
+    fd.append("file",file);
+    if(kind) fd.append("source_type",kind);
+    fetch(API+"/upload?case="+encodeURIComponent(caseId),{method:"POST",body:fd})
+      .then(r=>r.json().then(j=>r.ok?j:Promise.reject(new Error(j.detail||("HTTP "+r.status)))))
+      .then(j=>{setResult(j); onDone();})
+      .catch(e=>setError(e.message))
+      .finally(()=>setBusy(false));
+  };
+
+  const drop=e=>{
+    e.preventDefault(); setOver(false);
+    const f=e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f){ setFile(f); setResult(null); setError(null); }
+  };
+
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={e=>e.stopPropagation()}>
+        <div className="hd">
+          <h3>Add data <span style={{color:"var(--dim)",fontWeight:400,fontSize:12}}>
+            to {caseName}</span></h3>
+          <button className="x" onClick={onClose}>×</button>
+        </div>
+        <div className="bd">
+          {!result && <>
+            <div className={"drop"+(over?" over":"")}
+                 onClick={()=>inputRef.current.click()}
+                 onDragOver={e=>{e.preventDefault();setOver(true);}}
+                 onDragLeave={()=>setOver(false)}
+                 onDrop={drop}>
+              <div className="big">Drop a file here, or click to choose one</div>
+              <div className="sm">
+                a police report as <b>PDF</b> or <b>text</b> · call records (.csv)
+                · bank transfers (.csv)
+              </div>
+            </div>
+            <input ref={inputRef} type="file" accept=".pdf,.txt,.json,.csv"
+                   style={{display:"none"}}
+                   onChange={e=>{const f=e.target.files[0];
+                                 if(f){setFile(f);setResult(null);setError(null);}}}/>
+            {file && <div style={{marginTop:12}}>
+              <div className="picked">
+                <span>{file.name} <span style={{color:"var(--dim)"}}>
+                  ({(file.size/1024).toFixed(1)} KB)</span></span>
+                <button className="x" onClick={()=>setFile(null)}>×</button>
+              </div>
+            </div>}
+
+            <div className="kinds">
+              {KINDS.map(([v,lbl])=>(
+                <button key={v} className={"chip"+(kind===v?" on":"")}
+                        onClick={()=>setKind(v)}>{lbl}</button>
+              ))}
+            </div>
+
+            {error && <div className="badbox" style={{marginTop:12}}>{error}</div>}
+
+            <button className="go" disabled={!file||busy} onClick={send}>
+              {busy ? "Reading the file and rebuilding the network…"
+                    : "Add this to the network"}</button>
+
+            <div className="note">
+              A PDF is read for its text, the FIR number, date, station and
+              sections are picked out of the header, and the rest is merged into
+              this investigation. Everything is then worked out again from
+              scratch — names and numbers pulled out, links rebuilt, the ranking
+              recalculated. New people appear on their own.
+              <br/><br/>
+              A scanned PDF with no text layer cannot be read; run OCR on it first.
+            </div>
+          </>}
+
+          {result && <>
+            <div className="okbox">
+              Added <b>{result.records_added}</b> record{result.records_added===1?"":"s"}
+              {" "}from <b>{result.ingested}</b> ({result.source_type}).<br/>
+              The network now has {result.graph.nodes} entities and {result.graph.edges} records.
+            </div>
+            <button className="go" onClick={onClose}>See the updated network</button>
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ========================================================================== */
+function App(){
+  const [mode,setMode]=useState("simple");
+  const [graph,setGraph]=useState(null);
+  const [net,setNet]=useState(null);
+  const [sel,setSel]=useState(null);
+  const [selLink,setSelLink]=useState(null);
+  const [selEdge,setSelEdge]=useState(null);
+  const [ev,setEv]=useState(null);
+  const [evLoading,setEvLoading]=useState(false);
+  const [err,setErr]=useState(null);
+  const [filter,setFilter]=useState("all");
+  const [showRaw,setShowRaw]=useState(false);
+  const [adding,setAdding]=useState(false);
+  const [creating,setCreating]=useState(false);
+  const [cases,setCases]=useState([]);
+  const [caseId,setCaseId]=useState("demo");
+
+  // every data call is scoped to the investigation on screen
+  const q=useCallback((path)=>API+path+(path.includes("?")?"&":"?")
+                      +"case="+encodeURIComponent(caseId),[caseId]);
+
+  const loadCases=useCallback(()=>
+    fetch(API+"/cases").then(r=>r.json()).then(j=>{setCases(j.cases);return j.cases;})
+      .catch(()=>[]),[]);
+
+  useEffect(()=>{loadCases();},[loadCases]);
+
+  const load=useCallback(()=>{
+    Promise.all([
+      fetch(q("/graph")).then(r=>r.json()),
+      fetch(q("/network")).then(r=>r.json()),
+    ]).then(([g,n])=>{
+      setGraph(g); setNet(n);
+      // an upload can remove nobody, but it can rename nothing either — keep the
+      // current selection only if that person still exists
+      setSel(cur=>cur && n.people.some(p=>p.id===cur) ? cur : null);
+      setSelLink(null); setSelEdge(null); setEv(null);
+      loadCases();
+    }).catch(e=>setErr("Cannot reach the API at "+(API||"same origin")
+                       +" — is uvicorn running? ("+e.message+")"));
+  },[q,loadCases]);
+
+  useEffect(()=>{setGraph(null);setNet(null);load();},[load]);
+
+  const pickEdge=useCallback(spec=>{
+    setSelEdge(spec); setSel(null); setSelLink(null); setEv(null);
+  },[]);
+
+  const pickLink=useCallback(id=>{
+    setSelLink(id); setSel(null); setSelEdge(null); setEv(null);
+  },[]);
+
+  const pick=useCallback(id=>{
+    setSel(id); setSelLink(null); setSelEdge(null);
+    setEv(null); setEvLoading(true); setFilter("all"); setShowRaw(false);
+    fetch(q("/evidence/"+encodeURIComponent(id)))
+      .then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status)))
+      .then(setEv).catch(()=>setEv(null)).finally(()=>setEvLoading(false));
+  },[q]);
+
+  if(err) return <div className="err">{err}</div>;
+  if(!graph||!net) return <div className="empty">Loading…</div>;
+
+  const simple = mode==="simple";
+  const person = net.people.find(p=>p.id===sel);
+  const edgeRecords = selEdge
+    ? graph.edges.filter(e=>e.source===selEdge.source && e.target===selEdge.target
+                            && e.type===selEdge.type)
+    : null;
+  const nodeLabel = id => (graph.nodes.find(n=>n.id===id)||{}).label || id;
+  const link = selLink
+    ? net.links.find(l=>l.source+"~"+l.target===selLink
+                     || l.target+"~"+l.source===selLink)
+    : null;
+  const shown = ev ? ev.evidence.filter(e=>filter==="all"||e.type===filter) : [];
+  const kinds = ev ? Object.keys(ev.summary.by_type) : [];
+  const top = net.people[0];
+  const activeCase = cases.find(c=>c.id===caseId) || {id:caseId,name:caseId};
+  const isEmpty = net.people.length===0;
+
+  return (
+    <div className="shell">
+      <div className="topbar">
+        <h1 style={{letterSpacing:".06em"}}>NETRA</h1>
+        <span className="tag2" style={{marginLeft:-8}}>criminal network analysis</span>
+        <div className="cases">
+          <select className="csel" value={caseId}
+                  onChange={e=>{ setCaseId(e.target.value); setSel(null);
+                                 setSelLink(null); setSelEdge(null); setEv(null); }}>
+            {cases.map(c=>(
+              <option key={c.id} value={c.id}>
+                {c.name}{c.empty ? " (empty)" : ""}
+              </option>))}
+          </select>
+          <button className="addbtn" onClick={()=>setCreating(true)}>+ New investigation</button>
+        </div>
+        <span className="tag2">{graph.stats.backend} backend</span>
+        <div className="modes">
+          <button className={simple?"on":""} onClick={()=>setMode("simple")}>Simple view</button>
+          <button className={!simple?"on":""} onClick={()=>setMode("analyst")}>Analyst view</button>
+        </div>
+        <button className="addbtn" onClick={()=>setAdding(true)}>+ Add data</button>
+      </div>
+      {adding && <AddData caseId={caseId} caseName={activeCase.name}
+                          onClose={()=>setAdding(false)} onDone={load}/>}
+      {creating && <NewCase onClose={()=>setCreating(false)}
+        onCreated={c=>{ loadCases(); setCaseId(c.id); setCreating(false);
+                        setSel(null); setAdding(true); }}/>}
+      <div className="app">
+        {/* ------------------------------ left ------------------------------ */}
+        <div className="col">
+          {simple ? <>
+            <div className="lead">
+              {isEmpty
+                ? <>This investigation is empty. Add a police report, call records
+                    or bank transfers and the network will be built from them.</>
+                : <>We read {graph.stats.sources.length} sources — police reports,
+                    phone records and bank transfers — and worked out who matters
+                    most in this group. <b>{top.name}</b> came first.</>}
+            </div>
+            <h2>Who matters most</h2>
+            {isEmpty && <div className="empty" style={{padding:"18px 20px"}}>
+              Nobody yet.</div>}
+            {net.people.map(p=>(
+              <div key={p.id} className={"pcard"+(sel===p.id?" sel":"")}
+                   onClick={()=>pick(p.id)}>
+                <div className="av" style={{background:TIER_COLOR[p.tier]}}>{initials(p.name)}</div>
+                <div style={{minWidth:0}}>
+                  <div className="nm2">{p.name}{" "}
+                    <span className={"badge "+p.tier}>{p.importance}</span></div>
+                  <div className="hl">{p.headline}</div>
+                </div>
+              </div>
+            ))}
+          </> : <>
+            <h2>Key influencers</h2>
+            {net.people.map(p=>(
+              <div key={p.id}>
+                <div className={"rank"+(p.rank===1?" top":"")+(sel===p.id?" sel":"")}
+                     onClick={()=>pick(p.id)}>
+                  <div className="n">{p.rank}</div>
+                  <div className="nm">{p.name}</div>
+                  <div className="sc">{p.score.toFixed(3)}</div>
+                </div>
+                <div className="bar"><i style={{width:(100*p.score)+"%"}}/></div>
+              </div>
+            ))}
+            <h2>Graph</h2>
+            <div style={{padding:"0 16px 20px",fontSize:12,color:"var(--dim)",lineHeight:1.8}}>
+              {Object.entries(graph.stats.node_types).map(([k,v])=>
+                <div key={k}>{v} <span style={{color:TYPE_COLOR[k]}}>{k}</span></div>)}
+              <div style={{marginTop:8,paddingTop:8,borderTop:"1px solid var(--line)"}}>
+                {graph.stats.nodes} nodes · {graph.stats.edges} source records
+              </div>
+            </div>
+          </>}
+        </div>
+
+        {/* ----------------------------- centre ----------------------------- */}
+        <div className="center">
+          {isEmpty
+            ? <div className="empty" style={{display:"grid",placeItems:"center",flex:1}}>
+                <div className="startbox">
+                  <h3>{activeCase.name} is empty</h3>
+                  <p style={{margin:"0 0 16px"}}>
+                    Nothing has been added to this investigation yet. Drop in a
+                    police report (.json), a call-record export (.csv) or a bank
+                    statement (.csv) and the people, phones and accounts in them
+                    will be pulled out and connected automatically.
+                  </p>
+                  <button className="go" style={{maxWidth:260,margin:"0 auto"}}
+                          onClick={()=>setAdding(true)}>Add the first file</button>
+                </div>
+              </div>
+            : simple
+              ? <SimpleView net={net} onPerson={pick} onLink={pickLink} sel={sel}
+                            selLink={selLink} setSel={setSel}/>
+              : <AnalystView graph={graph} sel={sel} onPerson={pick}
+                             onEdge={pickEdge} setSel={setSel}/>}
+        </div>
+
+        {/* ------------------------------ right ----------------------------- */}
+        <div className="col right">
+          <header>
+            <h1>{edgeRecords ? "What this line is made of"
+                      : link ? "What connects these two?"
+                      : simple ? "Why this person?" : "Evidence chain"}</h1>
+            <div className="sub">{simple
+              ? "every statement here comes from a real record in the data"
+              : "every score traced to a source record"}</div>
+          </header>
+
+          {!sel && !link && !edgeRecords && <div className="empty">
+            {simple ? "Click anyone on the left, or any circle in the picture, to see what we found about them."
+                    : "Select a person to see why they were flagged."}</div>}
+          {sel && evLoading && <div className="empty">Loading…</div>}
+          {sel && !evLoading && !ev && <div className="empty">
+            That is a phone number, account or place — not a person. Pick a person
+            to see their story.</div>}
+
+          {/* ---------- analyst: the raw records on one drawn edge ---------- */}
+          {edgeRecords && <div style={{padding:16}}>
+            <div className="pname" style={{fontSize:16,lineHeight:1.35}}>
+              {nodeLabel(selEdge.source)}
+              <span style={{color:"var(--dim)",fontWeight:400}}> → </span>
+              {nodeLabel(selEdge.target)}
+            </div>
+            <div className="pmeta">
+              <span className="tag" style={{background:"var(--line)",color:"var(--text)"}}>
+                {selEdge.type.replace(/_/g," ")}</span>
+              {"  "}{edgeRecords.length} source record{edgeRecords.length===1?"":"s"}
+            </div>
+            {edgeRecords.map((r,k)=>(
+              <div className="ev" key={k}>
+                <div className="top">
+                  <span className="src">{r.source_id}</span>
+                  <span className="src">{r.source_type}</span>
+                </div>
+                <div className="d">{r.detail}</div>
+                {r.confidence!==undefined &&
+                  <div className="cp">confidence {r.confidence}</div>}
+              </div>
+            ))}
+          </div>}
+
+          {/* ---------- a line was clicked: explain the relationship ---------- */}
+          {link && <div style={{padding:16}}>
+            <div className="pname" style={{fontSize:17,lineHeight:1.35}}>
+              {link.source_name} <span style={{color:"var(--dim)",fontWeight:400}}>and</span> {link.target_name}
+            </div>
+            <div className="pmeta">
+              <span className={"strength "+(STRENGTH_CLASS[link.strength]||"s1")}>
+                {link.strength}</span>
+              {"  "}{link.records} record{link.records===1?"":"s"} support this link
+            </div>
+            <p className="narr">{link.sentence}</p>
+            <div className="stats">
+              <div className="stat"><b>{link.calls}</b><span>calls</span></div>
+              <div className="stat"><b>{link.transfers}</b><span>transfers</span></div>
+              <div className="stat"><b>{link.reports.length}</b><span>reports</span></div>
+            </div>
+            <div className="filters">
+              <button className="chip on" onClick={()=>pick(link.source)}>
+                open {link.source_name}</button>
+              <button className="chip on" onClick={()=>pick(link.target)}>
+                open {link.target_name}</button>
+            </div>
+            <h2 style={{margin:"4px 0 8px"}}>The records behind this line</h2>
+            {link.evidence.map((r,k)=>(
+              <div className="ev" key={k}>
+                <div className="top">
+                  <span className={"tag "+r.type}>{PLAIN_TYPE[r.type]||r.type}</span>
+                  <span className="src">{r.source}</span>
+                </div>
+                <div className="d">{r.detail}</div>
+              </div>
+            ))}
+          </div>}
+
+          {/* ---------- simple: plain language ---------- */}
+          {ev && person && simple && !link && !edgeRecords && <div style={{padding:16}}>
+            <div className="pname">{person.name}</div>
+            <div className="pmeta">
+              <span className={"badge "+person.tier}>{person.importance} importance</span>
+              {"  "}#{person.rank} of {net.people.length} · {ev.summary.total_records} records
+            </div>
+            <p className="narr">{person.why}</p>
+
+            <h2 style={{margin:"0 0 8px"}}>Closest connections</h2>
+            {person.closest.map((c,k)=>(
+              <div className="conn" key={k} onClick={()=>pick(c.id)}>
+                <div className="cn">{c.name}
+                  <span className={"strength "+(STRENGTH_CLASS[c.strength]||"s1")}>{c.strength}</span>
+                </div>
+                <div className="cs">{c.summary}</div>
+              </div>
+            ))}
+
+            {ev.identity_evidence.length>0 && <>
+              <h2 style={{margin:"16px 0 8px"}}>How we know who this is</h2>
+              {ev.identity_evidence.map((i,k)=>(
+                <div className="ev" key={k}>
+                  <div className="d">{PLAIN_TYPE[i.type]||i.type}</div>
+                  <div className="q">“{i.quote}”</div>
+                  <div className="cp">from {i.source}</div>
+                </div>
+              ))}
+            </>}
+
+            <button className="more" onClick={()=>setShowRaw(!showRaw)}>
+              {showRaw ? "Hide" : "Show"} the {ev.summary.total_records} records behind this
+            </button>
+            {showRaw && <>
+              <div className="filters">
+                <button className={"chip"+(filter==="all"?" on":"")}
+                  onClick={()=>setFilter("all")}>everything {ev.summary.total_records}</button>
+                {kinds.map(k=>(
+                  <button key={k} className={"chip"+(filter===k?" on":"")}
+                    onClick={()=>setFilter(k)}>{(PLAIN_TYPE[k]||k).toLowerCase()} {ev.summary.by_type[k]}</button>
+                ))}
+              </div>
+              {shown.map((c,k)=>(
+                <div className="ev" key={k}>
+                  <div className="top">
+                    <span className={"tag "+c.type}>{PLAIN_TYPE[c.type]||c.type}</span>
+                    <span className="src">{c.source_id}</span>
+                  </div>
+                  <div className="d">{c.detail}</div>
+                  {c.counterparty && <div className="cp">with {c.counterparty}</div>}
+                </div>
+              ))}
+            </>}
+          </div>}
+
+          {/* ---------- analyst: the technical chain ---------- */}
+          {ev && !simple && !edgeRecords && <div style={{padding:16}}>
+            <div className="pname">{ev.person}</div>
+            <div className="pmeta">rank #{ev.rank} · {ev.summary.total_records} source records</div>
+            <p className="narr">{ev.narrative}</p>
+            <div className="stats">
+              <div className="stat"><b>{ev.scores.pagerank.toFixed(3)}</b><span>PageRank</span></div>
+              <div className="stat"><b>{ev.scores.betweenness.toFixed(3)}</b><span>Between</span></div>
+              <div className="stat"><b>{ev.scores.degree}</b><span>Degree</span></div>
+            </div>
+            <h2 style={{margin:"0 0 8px"}}>Identity evidence</h2>
+            {ev.identity_evidence.map((i,k)=>(
+              <div className="ev" key={k}>
+                <div className="top">
+                  <span className={"tag "+i.type}>{i.type.replace("identity_","")}</span>
+                  <span className="src">{i.source}</span>
+                </div>
+                <div className="d">{i.detail}</div>
+                <div className="q">“{i.quote}”</div>
+                <div className="cp">confidence {i.confidence}</div>
+              </div>
+            ))}
+            <h2 style={{margin:"16px 0 8px"}}>Contributing records</h2>
+            <div className="filters">
+              <button className={"chip"+(filter==="all"?" on":"")}
+                onClick={()=>setFilter("all")}>all {ev.summary.total_records}</button>
+              {kinds.map(k=>(
+                <button key={k} className={"chip"+(filter===k?" on":"")}
+                  onClick={()=>setFilter(k)}>{k.replace("_"," ")} {ev.summary.by_type[k]}</button>
+              ))}
+            </div>
+            {shown.map((c,k)=>(
+              <div className="ev" key={k}>
+                <div className="top">
+                  <span className={"tag "+c.type}>{c.type.replace("_"," ")}</span>
+                  <span className="src">{c.source}</span>
+                </div>
+                <div className="d">{c.detail}</div>
+                <div className="cp">{c.direction} · {c.counterparty} · weight {c.weight}
+                  {c.resolved_via && c.resolved_via.length===2 &&
+                    <> · via {c.resolved_via.join(" → ")}</>}</div>
+              </div>
+            ))}
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
